@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<spxml_module>
+	<title>Инструменты стенда</title>
+
+	<code_source_files>
+		<code_source_file>
+			<url>sm_dev_lib.bs</url>
+			<server_only>1</server_only>
+		</code_source_file>
+	</code_source_files>
+</spxml_module>

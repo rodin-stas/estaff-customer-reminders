@@ -8,3 +8,4 @@ spxml_data/*
 !spxml_data/sx_server_settings.example.xml
 config/app_config.xml
 *.dump
+sm_dev_io/*

@@ -60,6 +60,32 @@ docker compose start
 
 Если порт 9000 занят, изменить `ESTAFF_HOST_PORT` в `.env` и выполнить `docker compose up -d`.
 
+## Проверка модуля
+
+Каталог `../sm_reminders` подключён к контейнеру только для чтения. Рядом подключён служебный модуль `sm_dev`: он выполняет на сервере скрипты из `sm_dev_io/run.js`. **`sm_dev` нужен только стенду, на рабочий сервер его ставить нельзя.**
+
+В отдельном окне запустить перехватчик почты. Он складывает письма в `sm_dev_io/mail` и ничего не отправляет наружу:
+
+```bash
+python3 sm_dev/mail_catcher.py
+```
+
+Создать тестовые данные и проверить правила:
+
+```bash
+sm_dev/check.sh
+```
+
+| Команда | Что делает |
+|---|---|
+| `sm_dev/restart.sh` | Перезапускает E-Staff после правки модуля |
+| `sm_dev/run.sh sm_dev/scripts/seed.js` | Создаёт тестовые данные заново, даты считаются от сегодняшнего дня |
+| `sm_dev/run.sh sm_dev/scripts/run_agent.js` | Запускает фоновую задачу |
+| `sm_dev/scripts/load_seed.sh` | Добавляет 500 тысяч событий, с параметром `clean` удаляет их |
+| `sm_dev/run.sh sm_dev/scripts/load_measure.js` | Измеряет время поиска ожиданий |
+
+Тестовый рекрутер: логин `recruiter-test`, пароль в `RECRUITER_TEST_PASSWORD` из `.env`.
+
 ## Обновление образа
 
 Загрузить новый архив через `docker load`, затем `docker compose up -d --force-recreate`. Данные в томах сохраняются.

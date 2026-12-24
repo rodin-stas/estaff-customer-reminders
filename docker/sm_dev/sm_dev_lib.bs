@@ -1,0 +1,34 @@
+"META:NAMESPACE:sm_dev_lib";
+
+// Только для стенда: выполняет на сервере E-Staff скрипт из каталога sm_dev_io.
+// Скрипт пишет ответ в переменную out. В поставку модуля sm_reminders не входит.
+
+function WatchScripts()
+{
+	scriptUrl = FilePathToUrl( '/sm_dev_io/run.js' );
+	resultUrl = FilePathToUrl( '/sm_dev_io/result.txt' );
+
+	while ( true )
+	{
+		Sleep( 500 );
+
+		if ( ! UrlExists( scriptUrl ) )
+			continue;
+
+		code = LoadUrlData( scriptUrl );
+		DeleteUrl( scriptUrl );
+
+		try
+		{
+			out = '';
+			eval( code );
+			result = 'OK\n' + out;
+		}
+		catch ( e )
+		{
+			result = 'ERROR\n' + e;
+		}
+
+		PutUrlData( resultUrl, result );
+	}
+}
