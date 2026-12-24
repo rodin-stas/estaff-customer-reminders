@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<std_agents SPXML-FORM="//base1/base1_std_agents.xmd">
+	<std_agent>
+		<id>sm_reminders</id>
+		<name>Напоминания заказчикам об ответе по кандидатам</name>
+		<is_active>1</is_active>
+		<code>sm_reminders_agent_lib.RunAgent()</code>
+		<show_in_main_menu>1</show_in_main_menu>
+	</std_agent>
+</std_agents>

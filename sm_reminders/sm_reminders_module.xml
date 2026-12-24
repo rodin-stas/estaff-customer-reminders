@@ -20,5 +20,9 @@
 			<url>core/sm_reminders_lib.bs</url>
 			<server_only>1</server_only>
 		</code_source_file>
+		<code_source_file>
+			<url>agent/sm_reminders_agent_lib.bs</url>
+			<server_only>1</server_only>
+		</code_source_file>
 	</code_source_files>
 </spxml_module>

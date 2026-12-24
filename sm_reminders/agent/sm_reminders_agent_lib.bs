@@ -1,0 +1,225 @@
+﻿"META:NAMESPACE:sm_reminders_agent_lib";
+
+// Фоновая задача: собирает по одному письму на адресата, отправляет и ставит отметки.
+// В журнал sm-reminders пишутся только id и счётчики, без имён и контактов.
+
+
+function RunAgent()
+{
+	EnableLog( 'sm-reminders', true );
+	Log( 'START' );
+
+	if ( ! sm_reminders_settings.start_date.HasValue )
+	{
+		Log( 'STOP: start date is not set, see settings section "Напоминания заказчикам"' );
+		throw UserError( 'Не задана дата, с которой учитывать ожидания (Общие настройки / Напоминания заказчикам)' );
+	}
+
+	if ( ! lib_calendar.is_wday( CurDate ) )
+	{
+		Log( 'STOP: today is not a working day' );
+		return;
+	}
+
+	found = sm_reminders_lib.FindWaits();
+	Log( 'open waits: ' + found.waits.length + '; skipped events: ' + EncodeJson( found.skipped ) );
+	LogForgottenInterviews();
+
+	failedNum = 0;
+	letters = BuildLetters( found.waits );
+
+	for ( letter in letters )
+	{
+		try
+		{
+			SendLetter( letter );
+		}
+		catch ( e )
+		{
+			failedNum++;
+			Log( 'ERROR: person ' + letter.person.id + ', reminders ' + DescribeItems( letter.items ) + ': ' + e );
+		}
+	}
+
+	Log( 'FINISH: letters ' + letters.length + ', failed ' + failedNum );
+
+	// Ошибка в карточке фоновой задачи: администратор увидит сбой, не открывая журнал.
+	if ( failedNum != 0 )
+		throw UserError( 'Не обработано писем: ' + failedNum + ' из ' + letters.length + '. Подробности в журнале sm-reminders' );
+}
+
+
+// Группирует напоминания по адресату: один человек получает одно письмо, даже если он
+// для одних кандидатов заказчик, а для других руководитель или рекрутер.
+function BuildLetters( waits )
+{
+	letters = [];
+	lettersByPerson = new Object;
+	cache = new Object;
+
+	for ( wait in ArraySort( waits, 'wdays_num', '-' ) )
+	{
+		for ( stage in sm_reminders_lib.GetStages() )
+		{
+			if ( ! sm_reminders_lib.IsStageDue( wait, stage ) )
+				continue;
+
+			recipient = sm_reminders_lib.GetRecipient( wait, stage.id, cache );
+			if ( recipient.HasProperty( 'problem' ) )
+			{
+				Log( 'NO RECIPIENT: event ' + wait.event_id + ', stage ' + stage.id + ': ' + recipient.problem );
+				continue;
+			}
+
+			key = String( recipient.person.id );
+			if ( ! lettersByPerson.HasProperty( key ) )
+			{
+				lettersByPerson[key] = { person: recipient.person, items: [] };
+				letters.push( lettersByPerson[key] );
+			}
+
+			lettersByPerson[key].items.push( { wait: wait, stage: stage } );
+		}
+	}
+
+	return letters;
+}
+
+
+function SendLetter( letter )
+{
+	// Пока шла рассылка, заказчик мог ответить: перечитываем ожидания этого письма.
+	letter.items = SelectActualItems( letter.items );
+	if ( letter.items.length == 0 )
+	{
+		Log( 'letter cancelled, no open waits left: person ' + letter.person.id );
+		return;
+	}
+
+	message = new MailMessage();
+	message.recipients.AddChild().address = letter.person.email;
+	message.subject = 'Кандидаты ждут ответа: ' + letter.items.length;
+	message.body = BuildBody( letter.items );
+
+	// Синхронная отправка через учётную запись по умолчанию: при ошибке SMTP бросает исключение.
+	lib_mail.send_mail_message_core( message, { UseGlobalSettings: true } );
+	Log( 'sent: person ' + letter.person.id + ', reminders ' + DescribeItems( letter.items ) );
+
+	SaveMarks( letter );
+}
+
+
+function SelectActualItems( items )
+{
+	eventIDs = [];
+	for ( item in items )
+		eventIDs.push( item.wait.event_id );
+
+	freshWaits = new Object;
+	for ( wait in sm_reminders_lib.FindWaits( eventIDs ).waits )
+		freshWaits[String( wait.event_id )] = wait;
+
+	actualItems = [];
+	for ( item in items )
+	{
+		wait = freshWaits.GetOptProperty( String( item.wait.event_id ) );
+		if ( wait != undefined && sm_reminders_lib.IsStageDue( wait, item.stage ) )
+			actualItems.push( item );
+	}
+
+	return actualItems;
+}
+
+
+// Отметка ставится только после отправки. Если сохранить её не удалось, завтра письмо уйдёт повторно:
+// лишнее напоминание лучше потерянного.
+function SaveMarks( letter )
+{
+	errorsNum = 0;
+
+	for ( item in letter.items )
+	{
+		try
+		{
+			markDoc = DefaultDb.OpenNewObjectDoc( 'sm_reminder_mark', item.wait.event_id + '_' + item.stage.id );
+			mark = markDoc.TopElem;
+			mark.event_id = item.wait.event_id;
+			mark.stage_id = item.stage.id;
+			mark.recipient_person_id = letter.person.id;
+			mark.wdays_num = item.wait.wdays_num;
+			mark.sent_date = CurDate;
+			markDoc.Save();
+		}
+		catch ( e )
+		{
+			errorsNum++;
+			Log( 'ERROR: letter is sent, mark is not saved: event ' + item.wait.event_id + ', stage ' + item.stage.id + ': ' + e );
+		}
+	}
+
+	if ( errorsNum != 0 )
+		throw UserError( 'marks not saved: ' + errorsNum );
+}
+
+
+function BuildBody( items )
+{
+	body = 'Здравствуйте!\r\n';
+	body += BuildBodySection( items, 'customer', 'Ждут вашего ответа:' );
+	body += BuildBodySection( items, 'supervisor', 'Ваши сотрудники не ответили по кандидатам:' );
+	body += BuildBodySection( items, 'recruiter', 'Заказчики не ответили по вашим кандидатам:' );
+	body += '\r\nПисьмо отправлено автоматически из E-Staff.\r\n';
+	return body;
+}
+
+
+function BuildBodySection( items, stageID, title )
+{
+	text = '';
+
+	for ( item in items )
+	{
+		if ( item.stage.id != stageID )
+			continue;
+
+		wait = item.wait;
+		text += '- ' + wait.candidate_name + ', вакансия «' + wait.vacancy_name + '»';
+		text += ( wait.type_id == 'rr_interview' ? ', интервью ' : ', резюме отправлено ' ) + StrDate( wait.start_date, false );
+
+		if ( stageID != 'customer' )
+			text += ', заказчик ' + GetForeignElem( persons, wait.customer_id ).fullname;
+
+		text += ', рабочих дней без ответа: ' + wait.wdays_num + '\r\n';
+	}
+
+	return ( text != '' ? '\r\n' + title + '\r\n' + text : '' );
+}
+
+
+// Интервью прошло по дате, но осталось в состоянии «назначено». Состоялось ли оно, неизвестно,
+// поэтому ожидание не начинается, а в журнал попадает количество таких событий.
+function LogForgottenInterviews()
+{
+	queryStr = 'for $elem in events where $elem/type_id = "rr_interview" and $elem/occurrence_id = "scheduled"';
+	queryStr += ' and $elem/date >= ' + XQueryLiteral( sm_reminders_settings.start_date );
+	queryStr += ' and $elem/date < ' + XQueryLiteral( DateNewTime( CurDate ) );
+	queryStr += ' return $elem/Fields( "id" )';
+
+	Log( 'past interviews still in "scheduled" state: ' + ArrayCount( XQuery( queryStr, 'ReadAll=1;' ) ) );
+}
+
+
+function DescribeItems( items )
+{
+	list = [];
+	for ( item in items )
+		list.push( item.wait.event_id + ':' + item.stage.id );
+
+	return ArrayMerge( list, 'This', ',' );
+}
+
+
+function Log( str )
+{
+	LogEvent( 'sm-reminders', str );
+}

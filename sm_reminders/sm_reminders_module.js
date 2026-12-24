@@ -1,6 +1,23 @@
-﻿function OnModuleStart()
+﻿function OnModuleInit()
+{
+	if ( UseLds )
+		return;
+
+	lib_voc.init_voc_std_data( agents, OpenDoc( 'agent/sm_reminders_std_agents.xml' ).TopElem );
+}
+
+
+function OnModuleStart()
 {
 	AddSettingsSection();
+
+	if ( UseLds )
+		return;
+
+	// Расписание по умолчанию. Если администратор менял задачу, его расписание не трогаем.
+	agent = GetForeignElem( agents, 'sm_reminders' );
+	if ( ! agent.was_customized )
+		lib_agent.EnsureAgentHasSchedule( 'sm_reminders', {time_entries:[{hour:9,minute:0}]} );
 }
 
 
