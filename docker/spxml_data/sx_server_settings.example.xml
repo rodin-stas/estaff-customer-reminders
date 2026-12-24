@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<spxml_server_settings SPXML-FORM="x-app://app/sx_server_settings.xmd">
+	<admin>
+		<login>admin</login>
+		<password>CHANGE_ME</password>
+	</admin>
+</spxml_server_settings>

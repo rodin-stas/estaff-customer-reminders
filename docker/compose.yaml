@@ -1,0 +1,54 @@
+name: sm-test-task-2
+
+services:
+  db:
+    image: ${POSTGRES_IMAGE:-postgres:18.4}
+    restart: "no"
+    environment:
+      TZ: ${ESTAFF_TZ:-Europe/Moscow}
+      POSTGRES_DB: estaff
+      POSTGRES_USER: estaff
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?задайте пароль в docker/.env}
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-15432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # Через TCP: во время инициализации сервер слушает только сокет.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U estaff -d estaff"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  estaff:
+    image: ${ESTAFF_IMAGE:-datex.azurecr.io/estaff-server-ubuntu:latest}
+    # Образ есть только под amd64; на Apple Silicon работает через эмуляцию.
+    platform: linux/amd64
+    # Образ загружается из архива (docker load), реестр требует авторизации.
+    pull_policy: never
+    restart: "no"
+    stdin_open: true
+    tty: true
+    environment:
+      TZ: ${ESTAFF_TZ:-Europe/Moscow}
+    ports:
+      - "127.0.0.1:${ESTAFF_HOST_PORT:-9000}:9000"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      # Файловые данные E-Staff и журналы. Основная база в сервисе db.
+      - estaff-data:/EStaff_Server_Data
+      - ./app3.xfp:/EStaff_Server/app3.xfp
+      - ./config:/EStaff_Server/config
+      - ./spxml_data:/EStaff_Server/spxml_data
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET / HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && timeout 5 head -n 1 <&3 | grep -q '^HTTP/'"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+
+volumes:
+  postgres-data:
+  estaff-data:

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<app_config SPXML-FORM="x-app://app/sx_app_config.xmd">
+	<data_dir>/EStaff_Server_Data</data_dir>
+	<logs_dir>/EStaff_Server_Data/Logs</logs_dir>
+	<storage>
+		<type>sql</type>
+		<db_type>postgresql</db_type>
+		<server>db</server>
+		<database>estaff</database>
+		<login>estaff</login>
+		<password>CHANGE_ME</password>
+	</storage>
+</app_config>
