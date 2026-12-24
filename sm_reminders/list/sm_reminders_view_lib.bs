@@ -1,0 +1,92 @@
+﻿"META:NAMESPACE:sm_reminders_view_lib";
+
+// Серверная часть списка «Ждут ответа заказчика» (LIST.sm_reminder_waits.xmu).
+
+
+// Список фильтруется в PostprocessView, поэтому читаем его целиком, без страниц.
+function InitView( viewParam )
+{
+	viewParam.readAll = true;
+}
+
+
+// array содержит открытые события, доступные текущему пользователю. Оставляем из них ожидания
+// и добавляем к каждой строке вычисляемые колонки.
+function PostprocessView( array, viewParam )
+{
+	customerFilter = ArrayOptFindByKey( viewParam.querySpec.filters, 'main_rr_person_id', 'id' );
+
+	waitsByEvent = new Object;
+	for ( wait in sm_reminders_lib.FindWaits().waits )
+		waitsByEvent[String( wait.event_id )] = wait;
+
+	cache = new Object;
+	result = [];
+
+	for ( record in array )
+	{
+		wait = waitsByEvent.GetOptProperty( String( record.id ) );
+		if ( wait == undefined )
+			continue;
+
+		if ( customerFilter != undefined && wait.customer_id != customerFilter.value )
+			continue;
+
+		customer = GetOptForeignElem( persons, wait.customer_id );
+
+		AddColumn( record, 'customer_name', 'string', ( customer != undefined ? customer.fullname : '' ) );
+		AddColumn( record, 'wdays_num', 'integer', wait.wdays_num );
+
+		problems = [];
+		for ( stage in sm_reminders_lib.GetStages() )
+		{
+			mark = wait.marks.GetOptProperty( stage.id );
+			AddColumn( record, stage.id + '_sent_date', 'string', ( mark != undefined ? StrDate( mark.sent_date, false ) : '' ) );
+
+			if ( ! sm_reminders_lib.IsStageDue( wait, stage ) )
+				continue;
+
+			recipient = sm_reminders_lib.GetRecipient( wait, stage.id, cache );
+			if ( recipient.HasProperty( 'problem' ) )
+				problems.push( recipient.problem );
+		}
+
+		AddColumn( record, 'problem', 'string', ArrayMerge( ArraySelectDistinct( problems ), 'This', '; ' ) );
+		result.push( record );
+	}
+
+	return result;
+}
+
+
+// Значения фильтра по заказчику: только те, от кого сейчас ждут ответа.
+// Вызывается в интерфейсе, а ожидания ищутся на сервере.
+function GetCustomers()
+{
+	xmlStr = CallServerMethod( 'sm_reminders_view_lib', 'GetCustomersXml', [] );
+	return OpenDocFromStr( xmlStr, 'form=x-app://sm_reminders/list/sm_reminders_customers.xmd' ).TopElem;
+}
+
+
+"META:ALLOW-CALL-FROM-CLIENT:1";
+function GetCustomersXml()
+{
+	customerIDs = ArrayExtract( sm_reminders_lib.FindWaits().waits, 'customer_id' );
+	personsArray = sm_reminders_lib.LoadByKeys( 'persons', 'id', customerIDs, ['id','fullname'] );
+
+	customers = CreateElem( '//sm_reminders/list/sm_reminders_customers.xmd', 'customers' );
+	for ( person in ArraySort( personsArray, 'fullname', '+' ) )
+	{
+		customer = customers.AddChild();
+		customer.id = person.id;
+		customer.fullname = person.fullname;
+	}
+
+	return customers.Xml;
+}
+
+
+function AddColumn( record, name, dataType, value )
+{
+	record.AddDynamicChild( name, dataType ).Value = value;
+}

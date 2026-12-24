@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SPXML-UI-TEMPLATE ID="LIST.sm_reminder_waits" CATALOG="events" V3="1" PARENT-SECTION="events" SERVER-INIT-METHOD="sm_reminders_view_lib.InitView" SERVER-POSTPROCESS-METHOD="sm_reminders_view_lib.PostprocessView" TITLE="Ждут ответа заказчика" xmlns:UI="http://www.datex-soft.com/schemas/ui">
+
+<UI:FILTER FIELD="occurrence_id" FIXED="1" XQUERY-QUAL-EXPR="sm_reminders_lib.GetOpenEventsQual()"/>
+<UI:FILTER FIELD="main_rr_person_id" CATALOG="vacancies" MULTIPLE="0" FOREIGN-ARRAY="sm_reminders_view_lib.GetCustomers()" TITLE="Заказчик" XQUERY-QUAL-EXPR="''"/>
+
+<UI:COLUMN FIELD="candidate_id" WIDTH="22zr"/>
+<UI:COLUMN FIELD="vacancy_id" WIDTH="20zr"/>
+<UI:COLUMN FIELD="customer_name" EXTERNAL-SOURCE="1" DATA-TYPE="string" WIDTH="20zr" TITLE="Заказчик"/>
+<UI:COLUMN FIELD="type_id" WIDTH="20zr" TITLE="Чего ждём"/>
+<UI:COLUMN FIELD="date" TIME="0" DEFAULT-SORT="1" WIDTH="13zr" TITLE="Ждём с"/>
+<UI:COLUMN FIELD="wdays_num" EXTERNAL-SOURCE="1" DATA-TYPE="integer" WIDTH="10zr" TITLE="Рабочих дней без ответа"/>
+<UI:COLUMN FIELD="customer_sent_date" EXTERNAL-SOURCE="1" DATA-TYPE="string" WIDTH="13zr" TITLE="Напомнили заказчику"/>
+<UI:COLUMN FIELD="supervisor_sent_date" EXTERNAL-SOURCE="1" DATA-TYPE="string" WIDTH="13zr" TITLE="Напомнили руководителю"/>
+<UI:COLUMN FIELD="recruiter_sent_date" EXTERNAL-SOURCE="1" DATA-TYPE="string" WIDTH="13zr" TITLE="Напомнили рекрутеру"/>
+<UI:COLUMN FIELD="problem" EXTERNAL-SOURCE="1" DATA-TYPE="string" WIDTH="26zr" TITLE="Некому отправить"/>
+
+</SPXML-UI-TEMPLATE>

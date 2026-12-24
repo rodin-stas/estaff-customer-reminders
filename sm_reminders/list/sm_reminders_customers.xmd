@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SPXML-FORM>
+
+<!-- Значения фильтра «Заказчик» в списке ожиданий. Фильтру нужен массив с первичным ключом. -->
+<customers>
+	<customer MULTIPLE="1" PRIMARY-KEY="id" PRIMARY-DISP-NAME="fullname">
+		<id TYPE="integer"/>
+		<fullname TYPE="string"/>
+	</customer>
+</customers>
+
+</SPXML-FORM>

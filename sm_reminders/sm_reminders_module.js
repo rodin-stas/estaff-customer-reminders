@@ -4,6 +4,7 @@
 		return;
 
 	lib_voc.init_voc_std_data( agents, OpenDoc( 'agent/sm_reminders_std_agents.xml' ).TopElem );
+	ui2_template_server_lib.RegisterUiTemplateFile( '//sm_reminders/list/LIST.sm_reminder_waits.xmu' );
 }
 
 
