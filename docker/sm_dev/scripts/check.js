@@ -1,6 +1,13 @@
 // Проверка правил на данных seed.js. Запускать сразу после него: docker/sm_dev/check.sh
 failed = 0;
 
+// Условия, при которых результат проверок ничего не говорит о модуле.
+if ( ! lib_calendar.is_wday( CurDate ) )
+	throw UserError( 'Сегодня выходной: задача не рассылает писем, проверки запускайте в рабочий день' );
+
+if ( ArrayCount( XQuery( 'for $elem in events where $elem/id >= 100000000 return $elem/Fields( "id" )', 'ReadAll=1;' ) ) != 0 )
+	throw UserError( 'Загружены нагрузочные данные, сначала удалите их: sm_dev/scripts/load_seed.sh clean' );
+
 function check( name, actual, expected )
 {
 	ok = ( actual == expected );
