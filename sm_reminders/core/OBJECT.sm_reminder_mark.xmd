@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SPXML-FORM OWN-ID-SPACE="1" TITLE="Отметка об отправленном напоминании">
+
+<!-- Одна запись = одно отправленное напоминание. id = <id события>_<этап>: первичный ключ не даёт отметить этап дважды. -->
+<sm_reminder_mark PRIMARY-DISP-NAME="id">
+	<id TYPE="string"/>
+	<event_id TYPE="integer" NOT-NULL="1" FOREIGN-ARRAY="events" INDEXED="1" TITLE="Событие"/>
+	<stage_id TYPE="string" NOT-NULL="1" TITLE="Этап"/>
+	<recipient_person_id TYPE="integer" FOREIGN-ARRAY="persons" TITLE="Получатель"/>
+	<wdays_num TYPE="integer" TITLE="Рабочих дней без ответа"/>
+	<sent_date TYPE="date" INDEXED="1" TITLE="Отправлено"/>
+</sm_reminder_mark>
+
+</SPXML-FORM>

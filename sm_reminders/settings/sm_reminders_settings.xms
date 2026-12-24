@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SPXML-SCREEN SOURCE="TopElem" WIDTH="120zr" HEIGHT="60zr" TITLE="Напоминания заказчикам" SAVE-ACTION="UpdateScreens( '*', '*' );" WINDOW-ICON-URL="//base_pict/settings.ico">
+
+<INHERIT TYPE="min_menus"/>
+<ITEM TYPE="min_toolbar_ext"/>
+
+<PANEL WIDTH="100%" HEIGHT="100%" STD-MARGINS="1" SUNKEN="1">
+	<TABLE>
+		<COLUMNS>
+			<COL WIDTH="60zr"/>
+		</COLUMNS>
+
+		<EDIT SOURCE="Ps.customer_wdays_num" AUTO-LABEL="1"/>
+		<EDIT SOURCE="Ps.supervisor_wdays_num" AUTO-LABEL="1"/>
+		<EDIT SOURCE="Ps.recruiter_wdays_num" AUTO-LABEL="1"/>
+		<ITEM TYPE="date_selector" SOURCE="Ps.start_date" WIDTH="18zr" AUTO-LABEL="1"/>
+	</TABLE>
+</PANEL>
+
+</SPXML-SCREEN>

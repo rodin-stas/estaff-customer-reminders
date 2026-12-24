@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<spxml_module>
+	<title>Напоминания заказчикам</title>
+
+	<shared_docs>
+		<shared_doc>
+			<url>x-local://data/static/sm_reminders_settings.xml</url>
+			<form_url>settings/sm_reminders_settings.xmd</form_url>
+		</shared_doc>
+	</shared_docs>
+
+	<object_types>
+		<object_type>
+			<form_url>core/OBJECT.sm_reminder_mark.xmd</form_url>
+		</object_type>
+	</object_types>
+</spxml_module>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SPXML-FORM>
+
+<sm_reminders_settings>
+	<customer_wdays_num TYPE="integer" NOT-NULL="1" DEFAULT="2" TITLE="Напомнить заказчику через, рабочих дней"/>
+	<supervisor_wdays_num TYPE="integer" NOT-NULL="1" DEFAULT="4" TITLE="Напомнить руководителю заказчика через, рабочих дней"/>
+	<recruiter_wdays_num TYPE="integer" NOT-NULL="1" DEFAULT="6" TITLE="Напомнить рекрутеру через, рабочих дней"/>
+	<start_date TYPE="date" TIME="0" TITLE="Учитывать ожидания, начавшиеся не раньше"/>
+</sm_reminders_settings>
+
+</SPXML-FORM>
