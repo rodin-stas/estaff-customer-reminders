@@ -35,7 +35,9 @@ function setResult( eventID, occurrenceID )
 	eventDoc.Save();
 }
 
-first = '50021_customer 50031_customer 50031_supervisor 50041_customer 50041_recruiter 50041_supervisor 50111_supervisor 50131_customer 50131_supervisor 50142_customer';
+first = '50021_customer 50031_customer 50031_supervisor 50041_customer 50041_recruiter 50041_supervisor 50111_supervisor 50131_customer 50131_supervisor 50142_customer 50161_customer 50161_recruiter 50161_supervisor';
+
+check( 'отменённое интервью не закрывает ожидание по резюме', sm_reminders_lib.FindWaits( [50161] ).waits.length, 1 );
 
 // Письма первого запуска. По событию 50121 адрес отклоняет почтовый сервер.
 error = run();

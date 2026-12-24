@@ -175,12 +175,13 @@ function GetOpenEventsQual()
 /**
  * Последнее событие по каждой паре «кандидат + вакансия» среди тех, что закрывают предыдущее ожидание:
  * повторная отправка резюме, интервью с заказчиком (в том числе назначенное), отказ заказчика, оффер, приём.
+ * Отменённое интервью не учитывается: заказчик так и не ответил, ожидание по резюме продолжается.
  * @param {number[]} candidateIDs Кандидаты, по которым есть открытые события.
  * @returns {Object} Ключ из BuildPairKey, значение: запись каталога events.
  */
 function LoadLastEvents( candidateIDs )
 {
-	qual = 'MatchSome( $elem/type_id, ( "rr_resume_review", "rr_interview", "rr_interview2", "rr_reject", "job_offer", "hire" ) )';
+	qual = 'MatchSome( $elem/type_id, ( "rr_resume_review", "rr_interview", "rr_interview2", "rr_reject", "job_offer", "hire" ) ) and $elem/occurrence_id != "cancelled"';
 	eventsArray = LoadByKeys( 'events', 'candidate_id', candidateIDs, ['id','date','candidate_id','vacancy_id'], qual );
 
 	lastEvents = new Object;

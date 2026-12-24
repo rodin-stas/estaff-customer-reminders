@@ -1,5 +1,5 @@
 // Тестовые данные: небольшая оргструктура, вакансии и по одному кандидату на каждый случай из правил.
-// Повторный запуск возвращает данные в исходное состояние и удаляет отметки об отправке.
+// Повторный запуск возвращает данные в исходное состояние и удаляет отметки об отправке по ним.
 
 function save( type, id, data )
 {
@@ -42,7 +42,7 @@ function candidate( id, lastname, vacancyID, events )
 	doc.Save();
 }
 
-for ( mark in ArraySelectAll( XQuery( 'for $elem in sm_reminder_marks return $elem' ) ) )
+for ( mark in ArraySelectAll( XQuery( 'for $elem in sm_reminder_marks where $elem/event_id < 100000 return $elem' ) ) )
 	DeleteDoc( mark.ObjectUrl );
 
 save( 'division', 8001, { name: 'Дирекция' } ).Save();
@@ -78,6 +78,7 @@ candidate( 5012, 'СбойПочты', 6004, [['rr_resume_review','',3]] );
 candidate( 5013, 'УНачальника', 6005, [['rr_resume_review','',4]] );
 candidate( 5014, 'РезюмеПовторно', 6001, [['rr_resume_review','',6],['rr_resume_review','',2]] );
 candidate( 5015, 'СтароеОжидание', 6001, [['rr_resume_review','',25]] );
+candidate( 5016, 'ИнтервьюОтменено', 6001, [['rr_resume_review','',6],['rr_interview','cancelled',3]] );
 
 // Почта стенда: перехватчик sm_dev/mail_catcher.py на компьютере разработчика.
 save( 'mail_provider', 'sm_dev', { name: 'Перехватчик стенда', type_id: 'smtp', server_address: 'host.docker.internal:1025', auth_not_required: true, is_active: true } ).Save();
