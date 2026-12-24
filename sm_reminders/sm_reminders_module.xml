@@ -14,4 +14,11 @@
 			<form_url>core/OBJECT.sm_reminder_mark.xmd</form_url>
 		</object_type>
 	</object_types>
+
+	<code_source_files>
+		<code_source_file>
+			<url>core/sm_reminders_lib.bs</url>
+			<server_only>1</server_only>
+		</code_source_file>
+	</code_source_files>
 </spxml_module>

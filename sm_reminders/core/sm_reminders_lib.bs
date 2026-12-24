@@ -1,0 +1,269 @@
+﻿"META:NAMESPACE:sm_reminders_lib";
+
+// Поиск ожиданий и адресатов. Используется и фоновой задачей, и списком рекрутера,
+// поэтому в списке всегда те же ожидания, по которым уходят письма.
+
+
+// Этапы напоминаний в порядке отправки.
+function GetStages()
+{
+	return [
+		{ id: 'customer', wdays_num: sm_reminders_settings.customer_wdays_num.Value },
+		{ id: 'supervisor', wdays_num: sm_reminders_settings.supervisor_wdays_num.Value },
+		{ id: 'recruiter', wdays_num: sm_reminders_settings.recruiter_wdays_num.Value }
+	];
+}
+
+
+// Возвращает {waits, skipped}: открытые ожидания и счётчики отброшенных событий.
+// eventIDs ограничивает поиск указанными событиями (повторная проверка перед отправкой).
+function FindWaits( eventIDs ? )
+{
+	result = { waits: [], skipped: { superseded: 0, candidate_inactive: 0, vacancy_inactive: 0, broken: 0 } };
+
+	eventsArray = LoadOpenEvents( eventIDs );
+	if ( eventsArray.length == 0 )
+		return result;
+
+	candidateIDs = ArrayExtract( eventsArray, 'candidate_id.Value' );
+
+	// Перечислены все читаемые поля. Телефоны, почта и зарплатные ожидания кандидата не запрашиваются.
+	candidatesArray = LoadByKeys( 'candidates', 'id', candidateIDs, ['id','fullname','spots'] );
+	candidatesArray = ArraySort( candidatesArray, 'id', '+' );
+
+	vacanciesArray = LoadByKeys( 'vacancies', 'id', ArrayExtract( eventsArray, 'vacancy_id.Value' ), ['id','name','is_active','orig_rr_person_id','rr_persons','user_id'] );
+	vacanciesArray = ArraySort( vacanciesArray, 'id', '+' );
+
+	lastEvents = LoadLastEvents( candidateIDs );
+	marks = LoadMarks( ArrayExtract( eventsArray, 'id.Value' ) );
+	wdaysCache = new Object;
+
+	for ( event in eventsArray )
+	{
+		candidate = ArrayOptFindBySortedKey( candidatesArray, event.candidate_id, 'id' );
+		vacancy = ArrayOptFindBySortedKey( vacanciesArray, event.vacancy_id, 'id' );
+
+		if ( candidate == undefined || vacancy == undefined )
+		{
+			result.skipped.broken++;
+			continue;
+		}
+
+		if ( ! vacancy.is_active )
+		{
+			result.skipped.vacancy_inactive++;
+			continue;
+		}
+
+		spot = ArrayOptFind( candidate.spots, 'vacancy_id == ' + CodeLiteral( vacancy.id.Value ) );
+		if ( spot != undefined && ! spot.is_active )
+		{
+			result.skipped.candidate_inactive++;
+			continue;
+		}
+
+		if ( lastEvents[BuildPairKey( event )].id != event.id )
+		{
+			result.skipped.superseded++;
+			continue;
+		}
+
+		wait = new Object;
+		wait.event_id = event.id.Value;
+		wait.type_id = event.type_id.Value;
+		wait.start_date = event.date.Value;
+		wait.wdays_num = GetWDaysNum( event.date, wdaysCache );
+		wait.candidate_name = String( candidate.fullname );
+		wait.vacancy_name = String( vacancy.name );
+		wait.customer_id = GetCustomerID( vacancy );
+		wait.recruiter_user_id = ( event.user_id.HasValue ? event.user_id.Value : vacancy.user_id.Value );
+		wait.marks = marks.GetOptProperty( String( event.id ), {} );
+
+		result.waits.push( wait );
+	}
+
+	return result;
+}
+
+
+// Сколько рабочих дней прошло с даты до сегодня по календарю E-Staff: с понедельника до среды 2 дня.
+// Расчёт дорогой, а дат мало, поэтому результат по каждой дате запоминается.
+function GetWDaysNum( date, cache )
+{
+	key = StrDate( date, false );
+	if ( ! cache.HasProperty( key ) )
+		cache[key] = lib_calendar.get_date_wdays_diff( CurDate, date );
+
+	return cache[key];
+}
+
+
+// События «резюме у заказчика» и «интервью с заказчиком состоялось», по которым не записан результат.
+// Пустой occurrence_id и означает «ждём ответа»; у назначенного интервью он равен scheduled.
+function LoadOpenEvents( eventIDs )
+{
+	fields = ['id','type_id','date','candidate_id','vacancy_id','user_id'];
+	qual = GetOpenEventsQual();
+
+	if ( eventIDs != undefined )
+		return LoadByKeys( 'events', 'id', eventIDs, fields, qual );
+
+	return ArraySelectAll( XQuery( 'for $elem in events where ' + qual + BuildReturn( fields ), 'ReadAll=1;' ) );
+}
+
+
+function GetOpenEventsQual()
+{
+	qual = 'MatchSome( $elem/type_id, ( "rr_resume_review", "rr_interview" ) ) and $elem/occurrence_id = ""';
+	qual += ' and $elem/date <= ' + XQueryLiteral( CurDate );
+
+	if ( sm_reminders_settings.start_date.HasValue )
+		qual += ' and $elem/date >= ' + XQueryLiteral( sm_reminders_settings.start_date );
+
+	return qual;
+}
+
+
+// Последнее событие по каждой паре «кандидат + вакансия» среди тех, что закрывают предыдущее ожидание:
+// повторная отправка резюме, интервью с заказчиком (в том числе назначенное), отказ заказчика, оффер, приём.
+function LoadLastEvents( candidateIDs )
+{
+	qual = 'MatchSome( $elem/type_id, ( "rr_resume_review", "rr_interview", "rr_interview2", "rr_reject", "job_offer", "hire" ) )';
+	eventsArray = LoadByKeys( 'events', 'candidate_id', candidateIDs, ['id','date','candidate_id','vacancy_id'], qual );
+
+	lastEvents = new Object;
+	for ( event in ArraySort( eventsArray, 'date', '+', 'id', '+' ) )
+		lastEvents[BuildPairKey( event )] = event;
+
+	return lastEvents;
+}
+
+
+function BuildPairKey( event )
+{
+	return event.candidate_id + '_' + event.vacancy_id;
+}
+
+
+// Отметки об отправке: marks[<id события>][<этап>] = запись sm_reminder_mark.
+function LoadMarks( eventIDs )
+{
+	marks = new Object;
+
+	for ( mark in LoadByKeys( 'sm_reminder_marks', 'event_id', eventIDs, ['id','event_id','stage_id','sent_date'] ) )
+	{
+		key = String( mark.event_id );
+		if ( ! marks.HasProperty( key ) )
+			marks[key] = new Object;
+
+		marks[key][String( mark.stage_id )] = mark;
+	}
+
+	return marks;
+}
+
+
+// Читает записи каталога порциями по списку ключей, чтобы не делать запрос на каждую запись.
+function LoadByKeys( catalogName, keyField, keys, fields, extraQual ? )
+{
+	portionSize = 500;
+	keys = ArraySelectDistinct( keys );
+	result = [];
+
+	for ( pos = 0; pos < keys.length; pos += portionSize )
+	{
+		portion = ArrayRange( keys, pos, portionSize );
+
+		queryStr = 'for $elem in ' + catalogName + ' where MatchSome( $elem/' + keyField + ', (' + ArrayMerge( portion, 'XQueryLiteral( This )', ',' ) + ') )';
+		if ( extraQual != undefined )
+			queryStr += ' and ' + extraQual;
+
+		result = ArrayUnion( result, XQuery( queryStr + BuildReturn( fields ), 'ReadAll=1;' ) );
+	}
+
+	return result;
+}
+
+
+function BuildReturn( fields )
+{
+	return ' return $elem/Fields( ' + ArrayMerge( fields, 'CodeLiteral( This, \'"\' )', ',' ) + ' )';
+}
+
+
+// Заказчик вакансии: инициатор, а если он не указан, первое контактное лицо.
+// Так же считает стандартное поле вакансии main_rr_person_id.
+function GetCustomerID( vacancy )
+{
+	if ( vacancy.orig_rr_person_id.HasValue )
+		return vacancy.orig_rr_person_id.Value;
+
+	if ( vacancy.rr_persons.ChildNum != 0 )
+		return vacancy.rr_persons[0].person_id.Value;
+
+	return null;
+}
+
+
+// Этап пора отправлять: срок наступил, отметки об отправке нет.
+function IsStageDue( wait, stage )
+{
+	return ( wait.wdays_num >= stage.wdays_num && ! wait.marks.HasProperty( stage.id ) );
+}
+
+
+// Адресат этапа: {person, problem}. Если письмо отправить некому, problem содержит причину.
+// cache хранит уже найденных адресатов в пределах одного запуска.
+function GetRecipient( wait, stageID, cache )
+{
+	key = stageID + '_' + ( stageID == 'recruiter' ? wait.recruiter_user_id : wait.customer_id );
+
+	if ( ! cache.HasProperty( key ) )
+		cache[key] = FindRecipient( wait, stageID );
+
+	return cache[key];
+}
+
+
+function FindRecipient( wait, stageID )
+{
+	person = undefined;
+
+	if ( stageID == 'recruiter' )
+	{
+		user = GetOptForeignElem( users, wait.recruiter_user_id );
+		if ( user == undefined )
+			return { problem: 'не указан рекрутер' };
+
+		person = GetOptForeignElem( persons, user.person_id );
+		if ( person == undefined )
+			return { problem: 'рекрутер не связан с карточкой сотрудника' };
+
+		return CheckRecipient( person, 'рекрутер' );
+	}
+
+	customer = GetOptForeignElem( persons, wait.customer_id );
+	if ( customer == undefined )
+		return { problem: 'в вакансии не указан заказчик' };
+
+	if ( stageID == 'customer' )
+		return CheckRecipient( customer, 'заказчик' );
+
+	person = lib_struct.GetOptPersonDirectSupervisor( customer.id );
+	if ( person == undefined )
+		return { problem: 'не найден руководитель заказчика' };
+
+	return CheckRecipient( person, 'руководитель заказчика' );
+}
+
+
+function CheckRecipient( person, roleName )
+{
+	if ( ! person.is_active )
+		return { problem: roleName + ' не работает' };
+
+	if ( ! person.email.HasValue )
+		return { problem: roleName + ' без адреса почты' };
+
+	return { person: person };
+}
