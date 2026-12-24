@@ -3,15 +3,23 @@
 // Серверная часть списка «Ждут ответа заказчика» (LIST.sm_reminder_waits.xmu).
 
 
-// Список фильтруется в PostprocessView, поэтому читаем его целиком, без страниц.
+/**
+ * Вызывается перед чтением списка. Строки отбираются в PostprocessView, поэтому список читается целиком, без страниц.
+ * @param {Object} viewParam Параметры списка E-Staff.
+ */
 function InitView( viewParam )
 {
 	viewParam.readAll = true;
 }
 
 
-// array содержит открытые события, доступные текущему пользователю. Оставляем из них ожидания
-// и добавляем к каждой строке вычисляемые колонки.
+/**
+ * Вызывается после чтения списка. Оставляет только ожидания, применяет фильтр по заказчику
+ * и добавляет к строкам вычисляемые колонки.
+ * @param {Array} array Открытые события, прочитанные списком.
+ * @param {Object} viewParam Параметры списка E-Staff, в том числе выбранные фильтры.
+ * @returns {Array} Строки для показа.
+ */
 function PostprocessView( array, viewParam )
 {
 	customerFilter = ArrayOptFindByKey( viewParam.querySpec.filters, 'main_rr_person_id', 'id' );
@@ -59,8 +67,11 @@ function PostprocessView( array, viewParam )
 }
 
 
-// Значения фильтра по заказчику: только те, от кого сейчас ждут ответа.
-// Вызывается в интерфейсе, а ожидания ищутся на сервере.
+/**
+ * Значения фильтра «Заказчик»: только те, от кого сейчас ждут ответа.
+ * Выполняется в браузере, а ожидания ищет на сервере.
+ * @returns {Object} Массив формы sm_reminders_customers.xmd.
+ */
 function GetCustomers()
 {
 	xmlStr = CallServerMethod( 'sm_reminders_view_lib', 'GetCustomersXml', [] );
@@ -68,6 +79,10 @@ function GetCustomers()
 }
 
 
+/**
+ * Серверная часть GetCustomers. Строка META разрешает вызов из браузера.
+ * @returns {string} XML с id и ФИО заказчиков.
+ */
 "META:ALLOW-CALL-FROM-CLIENT:1";
 function GetCustomersXml()
 {
@@ -86,6 +101,13 @@ function GetCustomersXml()
 }
 
 
+/**
+ * Добавляет к строке списка вычисляемую колонку.
+ * @param {Object} record Строка списка.
+ * @param {string} name Имя колонки, как в LIST.sm_reminder_waits.xmu.
+ * @param {string} dataType Тип значения: 'string' или 'integer'.
+ * @param {*} value
+ */
 function AddColumn( record, name, dataType, value )
 {
 	record.AddDynamicChild( name, dataType ).Value = value;

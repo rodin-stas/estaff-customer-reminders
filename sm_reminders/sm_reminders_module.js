@@ -1,4 +1,7 @@
-﻿function OnModuleInit()
+﻿/**
+ * Вызывается E-Staff при загрузке модуля. На сервере регистрирует фоновую задачу и список.
+ */
+function OnModuleInit()
 {
 	if ( UseLds )
 		return;
@@ -8,6 +11,9 @@
 }
 
 
+/**
+ * Вызывается E-Staff после загрузки всех модулей. Добавляет раздел настроек и расписание по умолчанию.
+ */
 function OnModuleStart()
 {
 	AddSettingsSection();
@@ -22,6 +28,9 @@ function OnModuleStart()
 }
 
 
+/**
+ * Добавляет раздел «Напоминания заказчикам» в «Общие настройки». Стандартный файл на диске не меняется.
+ */
 function AddSettingsSection()
 {
 	doc = FetchDoc( '//base1/base1_view_global_settings.xml' );

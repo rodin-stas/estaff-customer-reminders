@@ -4,7 +4,39 @@
 // поэтому в списке всегда те же ожидания, по которым уходят письма.
 
 
-// Этапы напоминаний в порядке отправки.
+/**
+ * Этап напоминаний.
+ * @typedef {Object} Stage
+ * @property {string} id customer, supervisor или recruiter
+ * @property {number} wdays_num Через сколько рабочих дней отправлять
+ */
+
+/**
+ * Ожидание ответа заказчика по одному событию.
+ * @typedef {Object} Wait
+ * @property {number} event_id
+ * @property {string} type_id rr_resume_review или rr_interview
+ * @property {Date} start_date
+ * @property {number} wdays_num Рабочих дней без ответа
+ * @property {string} candidate_name
+ * @property {string} vacancy_name
+ * @property {number|null} customer_id Сотрудник-заказчик
+ * @property {number|null} recruiter_user_id Пользователь-рекрутер
+ * @property {Object} marks Отметки об отправке: marks[id этапа]
+ */
+
+/**
+ * Адресат: заполнено одно из двух полей.
+ * @typedef {Object} Recipient
+ * @property {Object} [person] Запись каталога persons
+ * @property {string} [problem] Почему письмо отправить некому
+ */
+
+
+/**
+ * Этапы напоминаний в порядке отправки. Сроки берутся из настроек модуля.
+ * @returns {Stage[]}
+ */
 function GetStages()
 {
 	return [
@@ -15,8 +47,11 @@ function GetStages()
 }
 
 
-// Возвращает {waits, skipped}: открытые ожидания и счётчики отброшенных событий.
-// eventIDs ограничивает поиск указанными событиями (повторная проверка перед отправкой).
+/**
+ * Находит открытые ожидания и считает отброшенные события по причинам.
+ * @param {number[]} [eventIDs] Проверить только эти события (повторная проверка перед отправкой). Без него ищет по всей базе с даты начала.
+ * @returns {{waits: Wait[], skipped: Object}}
+ */
 function FindWaits( eventIDs ? )
 {
 	result = { waits: [], skipped: { superseded: 0, candidate_inactive: 0, vacancy_inactive: 0, broken: 0 } };
@@ -86,8 +121,13 @@ function FindWaits( eventIDs ? )
 }
 
 
-// Сколько рабочих дней прошло с даты до сегодня по календарю E-Staff: с понедельника до среды 2 дня.
-// Расчёт дорогой, а дат мало, поэтому результат по каждой дате запоминается.
+/**
+ * Сколько рабочих дней прошло с даты до сегодня по календарю E-Staff: с понедельника до среды 2 дня.
+ * Расчёт дорогой, а дат мало, поэтому результат по каждой дате запоминается.
+ * @param {Date} date Дата начала ожидания.
+ * @param {Object} cache Уже посчитанные даты, дополняется функцией.
+ * @returns {number}
+ */
 function GetWDaysNum( date, cache )
 {
 	key = StrDate( date, false );
@@ -98,8 +138,11 @@ function GetWDaysNum( date, cache )
 }
 
 
-// События «резюме у заказчика» и «интервью с заказчиком состоялось», по которым не записан результат.
-// Пустой occurrence_id и означает «ждём ответа»; у назначенного интервью он равен scheduled.
+/**
+ * События «резюме у заказчика» и «интервью с заказчиком состоялось», по которым не записан результат.
+ * @param {number[]} [eventIDs] Ограничить поиск этими событиями.
+ * @returns {Array} Записи каталога events.
+ */
 function LoadOpenEvents( eventIDs )
 {
 	fields = ['id','type_id','date','candidate_id','vacancy_id','user_id'];
@@ -112,6 +155,11 @@ function LoadOpenEvents( eventIDs )
 }
 
 
+/**
+ * Условие XQuery для открытых событий. Используется также фиксированным фильтром списка.
+ * Пустой occurrence_id и означает «ждём ответа»; у назначенного интервью он равен scheduled.
+ * @returns {string}
+ */
 function GetOpenEventsQual()
 {
 	qual = 'MatchSome( $elem/type_id, ( "rr_resume_review", "rr_interview" ) ) and $elem/occurrence_id = ""';
@@ -124,8 +172,12 @@ function GetOpenEventsQual()
 }
 
 
-// Последнее событие по каждой паре «кандидат + вакансия» среди тех, что закрывают предыдущее ожидание:
-// повторная отправка резюме, интервью с заказчиком (в том числе назначенное), отказ заказчика, оффер, приём.
+/**
+ * Последнее событие по каждой паре «кандидат + вакансия» среди тех, что закрывают предыдущее ожидание:
+ * повторная отправка резюме, интервью с заказчиком (в том числе назначенное), отказ заказчика, оффер, приём.
+ * @param {number[]} candidateIDs
+ * @returns {Object} Ключ из BuildPairKey, значение: запись каталога events.
+ */
 function LoadLastEvents( candidateIDs )
 {
 	qual = 'MatchSome( $elem/type_id, ( "rr_resume_review", "rr_interview", "rr_interview2", "rr_reject", "job_offer", "hire" ) )';
@@ -139,13 +191,22 @@ function LoadLastEvents( candidateIDs )
 }
 
 
+/**
+ * Ключ пары «кандидат + вакансия».
+ * @param {Object} event Запись каталога events.
+ * @returns {string}
+ */
 function BuildPairKey( event )
 {
 	return event.candidate_id + '_' + event.vacancy_id;
 }
 
 
-// Отметки об отправке: marks[<id события>][<этап>] = запись sm_reminder_mark.
+/**
+ * Отметки об отправленных напоминаниях.
+ * @param {number[]} eventIDs
+ * @returns {Object} marks[id события][id этапа] = запись sm_reminder_mark.
+ */
 function LoadMarks( eventIDs )
 {
 	marks = new Object;
@@ -163,7 +224,15 @@ function LoadMarks( eventIDs )
 }
 
 
-// Читает записи каталога порциями по списку ключей, чтобы не делать запрос на каждую запись.
+/**
+ * Читает записи каталога порциями по списку ключей, чтобы не делать запрос на каждую запись.
+ * @param {string} catalogName Имя каталога, например 'candidates'.
+ * @param {string} keyField Поле, по которому идёт отбор.
+ * @param {Array} keys Значения ключа, повторы допустимы.
+ * @param {string[]} fields Какие поля прочитать.
+ * @param {string} [extraQual] Дополнительное условие XQuery.
+ * @returns {Array}
+ */
 function LoadByKeys( catalogName, keyField, keys, fields, extraQual ? )
 {
 	portionSize = 500;
@@ -185,14 +254,23 @@ function LoadByKeys( catalogName, keyField, keys, fields, extraQual ? )
 }
 
 
+/**
+ * Часть запроса XQuery с перечнем читаемых полей.
+ * @param {string[]} fields
+ * @returns {string}
+ */
 function BuildReturn( fields )
 {
 	return ' return $elem/Fields( ' + ArrayMerge( fields, 'CodeLiteral( This, \'"\' )', ',' ) + ' )';
 }
 
 
-// Заказчик вакансии: инициатор, а если он не указан, первое контактное лицо.
-// Так же считает стандартное поле вакансии main_rr_person_id.
+/**
+ * Заказчик вакансии: инициатор, а если он не указан, первое контактное лицо.
+ * Так же считает стандартное поле вакансии main_rr_person_id.
+ * @param {Object} vacancy Запись каталога vacancies.
+ * @returns {number|null}
+ */
 function GetCustomerID( vacancy )
 {
 	if ( vacancy.orig_rr_person_id.HasValue )
@@ -205,15 +283,25 @@ function GetCustomerID( vacancy )
 }
 
 
-// Этап пора отправлять: срок наступил, отметки об отправке нет.
+/**
+ * Пора ли отправлять этап: срок наступил, отметки об отправке нет.
+ * @param {Wait} wait
+ * @param {Stage} stage
+ * @returns {boolean}
+ */
 function IsStageDue( wait, stage )
 {
 	return ( wait.wdays_num >= stage.wdays_num && ! wait.marks.HasProperty( stage.id ) );
 }
 
 
-// Адресат этапа: {person, problem}. Если письмо отправить некому, problem содержит причину.
-// cache хранит уже найденных адресатов в пределах одного запуска.
+/**
+ * Адресат этапа с запоминанием: один и тот же человек ищется один раз.
+ * @param {Wait} wait
+ * @param {string} stageID
+ * @param {Object} cache Уже найденные адресаты в пределах одного запуска, дополняется функцией.
+ * @returns {Recipient}
+ */
 function GetRecipient( wait, stageID, cache )
 {
 	key = stageID + '_' + ( stageID == 'recruiter' ? wait.recruiter_user_id : wait.customer_id );
@@ -225,6 +313,12 @@ function GetRecipient( wait, stageID, cache )
 }
 
 
+/**
+ * Определяет адресата этапа: заказчик, его руководитель по оргструктуре или рекрутер.
+ * @param {Wait} wait
+ * @param {string} stageID
+ * @returns {Recipient}
+ */
 function FindRecipient( wait, stageID )
 {
 	person = undefined;
@@ -257,6 +351,12 @@ function FindRecipient( wait, stageID )
 }
 
 
+/**
+ * Проверяет, что человеку можно отправить письмо: он работает и у него есть почта.
+ * @param {Object} person Запись каталога persons.
+ * @param {string} roleName Роль для текста причины, например 'заказчик'.
+ * @returns {Recipient}
+ */
 function CheckRecipient( person, roleName )
 {
 	if ( ! person.is_active )
