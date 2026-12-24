@@ -106,7 +106,7 @@ function GetCustomersXml()
  * @param {Object} record Строка списка.
  * @param {string} name Имя колонки, как в LIST.sm_reminder_waits.xmu.
  * @param {string} dataType Тип значения: 'string' или 'integer'.
- * @param {*} value
+ * @param {*} value Значение, которое увидит пользователь.
  */
 function AddColumn( record, name, dataType, value )
 {

@@ -7,15 +7,15 @@
 /**
  * Одно напоминание в письме.
  * @typedef {Object} LetterItem
- * @property {Wait} wait
- * @property {Stage} stage
+ * @property {Wait} wait Ожидание, о котором напоминаем
+ * @property {Stage} stage Этап, на котором напоминаем
  */
 
 /**
  * Письмо одному адресату.
  * @typedef {Object} Letter
  * @property {Object} person Запись каталога persons
- * @property {LetterItem[]} items
+ * @property {LetterItem[]} items Напоминания, которые войдут в письмо
  */
 
 
@@ -72,8 +72,8 @@ function RunAgent()
  * Группирует напоминания по адресату: один человек получает одно письмо, даже если он
  * для одних кандидатов заказчик, а для других руководитель или рекрутер.
  * Этапы, которые некому отправить, пишет в журнал.
- * @param {Wait[]} waits
- * @returns {Letter[]}
+ * @param {Wait[]} waits Все открытые ожидания из FindWaits.
+ * @returns {Letter[]} Письма, по одному на адресата. Первыми в письме идут самые долгие ожидания.
  */
 function BuildLetters( waits )
 {
@@ -112,7 +112,7 @@ function BuildLetters( waits )
 
 /**
  * Отправляет одно письмо и ставит отметки. Если ответы уже получены, письмо не уходит.
- * @param {Letter} letter
+ * @param {Letter} letter Письмо из BuildLetters. Его items обновляются перед отправкой.
  * @throws Если почтовый сервер отклонил письмо или отметка не сохранилась.
  */
 function SendLetter( letter )
@@ -140,8 +140,8 @@ function SendLetter( letter )
 
 /**
  * Перечитывает ожидания из базы и оставляет напоминания, которые всё ещё нужны.
- * @param {LetterItem[]} items
- * @returns {LetterItem[]}
+ * @param {LetterItem[]} items Напоминания, собранные в начале запуска.
+ * @returns {LetterItem[]} Те из них, по которым ответа всё ещё нет.
  */
 function SelectActualItems( items )
 {
@@ -168,7 +168,7 @@ function SelectActualItems( items )
 /**
  * Сохраняет отметки об отправке. Вызывается только после отправки: если отметка не сохранилась,
  * завтра письмо уйдёт повторно, но лишнее напоминание лучше потерянного.
- * @param {Letter} letter
+ * @param {Letter} letter Отправленное письмо: отметка ставится по каждому его напоминанию.
  * @throws Если не сохранилась хотя бы одна отметка.
  */
 function SaveMarks( letter )
@@ -202,8 +202,8 @@ function SaveMarks( letter )
 
 /**
  * Текст письма: по разделу на каждую роль адресата.
- * @param {LetterItem[]} items
- * @returns {string}
+ * @param {LetterItem[]} items Напоминания этого письма.
+ * @returns {string} Готовый текст письма.
  */
 function BuildBody( items )
 {
@@ -218,8 +218,8 @@ function BuildBody( items )
 
 /**
  * Раздел письма по одному этапу. В тексте только ФИО кандидата, вакансия, дата, заказчик и число дней.
- * @param {LetterItem[]} items
- * @param {string} stageID
+ * @param {LetterItem[]} items Все напоминания письма, функция сама отбирает нужный этап.
+ * @param {string} stageID Какой этап: customer, supervisor или recruiter.
  * @param {string} title Заголовок раздела.
  * @returns {string} Пустая строка, если напоминаний этого этапа нет.
  */
@@ -263,8 +263,8 @@ function LogForgottenInterviews()
 
 /**
  * Перечень напоминаний для журнала, только id: «50041:customer,50031:customer».
- * @param {LetterItem[]} items
- * @returns {string}
+ * @param {LetterItem[]} items Напоминания письма.
+ * @returns {string} Строка для журнала.
  */
 function DescribeItems( items )
 {
